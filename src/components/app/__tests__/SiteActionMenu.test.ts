@@ -54,6 +54,7 @@ describe('SiteActionMenu', () => {
         const labels = wrapper.findAll('.site-menu__item').map((item) => item.text());
         expect(labels.some((text) => text.includes('打开'))).toBe(true);
         expect(labels.some((text) => text.includes('复制链接'))).toBe(true);
+        expect(labels.some((text) => text.includes('复制分享链接'))).toBe(true);
         expect(labels.some((text) => text.includes('编辑'))).toBe(true);
         expect(labels.some((text) => text.includes('移动到分类'))).toBe(true);
         expect(labels.some((text) => text.includes('隐藏此站点'))).toBe(true);
@@ -67,12 +68,14 @@ describe('SiteActionMenu', () => {
 
         await findItemByLabel(wrapper, '打开')!.trigger('click');
         await findItemByLabel(wrapper, '复制链接')!.trigger('click');
+        await findItemByLabel(wrapper, '复制分享链接')!.trigger('click');
         await findItemByLabel(wrapper, '编辑')!.trigger('click');
         await findItemByLabel(wrapper, '隐藏此站点')!.trigger('click');
         await findItemByLabel(wrapper, '删除')!.trigger('click');
 
         expect(wrapper.emitted('open')).toHaveLength(1);
         expect(wrapper.emitted('copy-link')).toHaveLength(1);
+        expect(wrapper.emitted('copy-share-link')).toHaveLength(1);
         expect(wrapper.emitted('edit')).toHaveLength(1);
         expect(wrapper.emitted('toggle-hidden')).toHaveLength(1);
         expect(wrapper.emitted('delete')).toHaveLength(1);

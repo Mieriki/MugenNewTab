@@ -3,17 +3,19 @@
  * 站点操作菜单的状态与动作编排，卡片模式与极简模式共用。
  *
  * 菜单本身（定位、键盘导航）由 SiteActionMenu.vue 负责，这里只做三件事：
- * 记录「当前操作哪个站点、弹在哪」，以及把六个动作落到底层数据操作上。
+ * 记录「当前操作哪个站点、弹在哪」，以及把七个动作落到底层数据操作上。
  *
  * 设计要点：
  * - 编辑与删除只向上抛（onEdit / onDelete），删除的确认框由调用方统一处理
- * - 打开 / 复制链接 / 隐藏 / 移动自带 Toast 提示，避免各调用方重复写
+ * - 打开 / 复制链接 / 复制分享链接 / 隐藏 / 移动自带 Toast 提示，避免各调用方重复写
  * - 所有动作先关菜单再执行，避免异步期间菜单还挂在屏幕上
  */
 
 import { ref } from 'vue';
 import type { AppItem, Category } from '@/types/app';
 import { useToast } from '@/composables/useToast';
+import { copyText } from '@/utils/clipboard.util';
+import { encodeShareLink } from '@/utils/share.util';
 
 /** 菜单打开位置（视口坐标） */
 export interface SiteMenuPoint {
@@ -73,28 +75,42 @@ export function useSiteActionMenu(options: UseSiteActionMenuOptions) {
         closeMenu();
         if (!app) return;
 
-        try {
-            await navigator.clipboard?.writeText(app.url);
+        if (await copyText(app.url)) {
             toast.success('链接已复制');
+        } else {
+            toast.error('复制失败，请手动复制链接');
+        }
+    }
+
+    /**
+     * 复制分享链接
+     *
+     * 分享串里带上站点所在分类的名称，方便对方导入时落到对口分类；
+     * 本机的分类 ID 在对方机器上没有意义，所以只传名称。
+     */
+    async function handleMenuCopyShareLink(): Promise<void> {
+        const app = menuApp.value;
+        closeMenu();
+        if (!app) return;
+
+        let shareLink: string;
+        try {
+            shareLink = encodeShareLink({
+                name: app.name,
+                url: app.url,
+                description: app.description,
+                icon: app.icon,
+                categoryName: options.getCategoryById(app.category)?.name
+            });
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : '生成分享链接失败');
             return;
-        } catch {
-            // 剪贴板 API 不可用（未聚焦 / 无权限）时退回临时 textarea 方案
         }
 
-        try {
-            const textarea = document.createElement('textarea');
-            textarea.value = app.url;
-            textarea.setAttribute('readonly', '');
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            const copied = document.execCommand('copy');
-            document.body.removeChild(textarea);
-            if (!copied) throw new Error('execCommand failed');
-            toast.success('链接已复制');
-        } catch {
-            toast.error('复制失败，请手动复制链接');
+        if (await copyText(shareLink)) {
+            toast.success('分享链接已复制');
+        } else {
+            toast.error('复制失败，请稍后重试');
         }
     }
 
@@ -145,6 +161,7 @@ export function useSiteActionMenu(options: UseSiteActionMenuOptions) {
         closeMenu,
         handleMenuOpen,
         handleMenuCopyLink,
+        handleMenuCopyShareLink,
         handleMenuEdit,
         handleMenuDelete,
         handleMenuToggleHidden,

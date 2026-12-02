@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useSiteActionMenu } from '@/composables/useSiteActionMenu';
 import { useToast } from '@/composables/useToast';
+import { decodeShareLink } from '@/utils/share.util';
 import type { AppItem, Category } from '@/types/app';
 
 vi.mock('@/composables/useToast');
@@ -110,6 +111,40 @@ describe('useSiteActionMenu', () => {
 
         expect(writeText).toHaveBeenCalledWith(app.url);
         expect(toast.success).toHaveBeenCalledWith('链接已复制');
+    });
+
+    it('handleMenuCopyShareLink 复制可还原的分享串并提示', async () => {
+        const { menu } = setup();
+        const app = createApp({ description: '代码托管' });
+        const writeText = vi.fn(async (_text: string) => undefined);
+        Object.assign(navigator, { clipboard: { writeText } });
+
+        menu.openMenu(app, { x: 0, y: 0 });
+        await menu.handleMenuCopyShareLink();
+
+        expect(writeText).toHaveBeenCalledTimes(1);
+        const copied = writeText.mock.calls[0][0] as string;
+        const decoded = decodeShareLink(copied);
+        expect(decoded).toMatchObject({
+            name: 'GitHub',
+            url: 'https://github.com',
+            description: '代码托管',
+            categoryName: '开发工具'
+        });
+        expect(toast.success).toHaveBeenCalledWith('分享链接已复制');
+        expect(menu.menuApp.value).toBeNull();
+    });
+
+    it('分享串复制失败时提示重试', async () => {
+        const { menu } = setup();
+        const app = createApp();
+        Object.assign(navigator, { clipboard: undefined });
+        Object.assign(document, { execCommand: vi.fn(() => false) });
+
+        menu.openMenu(app, { x: 0, y: 0 });
+        await menu.handleMenuCopyShareLink();
+
+        expect(toast.error).toHaveBeenCalledWith('复制失败，请稍后重试');
     });
 
     it('handleMenuEdit 与 handleMenuDelete 只向上抛，不改数据', () => {

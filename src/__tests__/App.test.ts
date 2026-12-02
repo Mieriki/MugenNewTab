@@ -11,12 +11,14 @@ import SearchModal from '@/components/search/SearchModal.vue';
 import AppEditModal from '@/components/appForm/AppEditModal.vue';
 import CategoryEditModal from '@/components/category/CategoryEditModal.vue';
 import SettingsCenter from '@/components/personalization/SettingsCenter.vue';
+import ShareImportModal from '@/components/appForm/ShareImportModal.vue';
 import { useDataManager } from '@/composables/useDataManager';
 import { useTheme } from '@/composables/useTheme';
 import { useConfirm, provideConfirm } from '@/composables/useConfirm';
 import { useToast } from '@/composables/useToast';
 import { useLayoutStore } from '@/stores/layout.store';
 import { storageManager } from '@/services/storage.service';
+import { encodeShareLink } from '@/utils/share.util';
 import { STORAGE_KEYS, type StorageValue, type StorageChangeListener } from '@/types/storage';
 
 vi.mock('@/composables/useDataManager');
@@ -76,6 +78,8 @@ function createMockDataManager() {
         getAppsByCategory: (categoryId: string) =>
             apps.value.filter((app) => app.category === categoryId),
         getCategoryById: (id: string) => categories.value.find((c) => c.id === id),
+        findAppByUrl: (url: string, excludeId?: string) =>
+            apps.value.find((app) => app.id !== excludeId && app.url === url),
     };
 }
 
@@ -393,6 +397,53 @@ describe('App.vue', () => {
         const settings = wrapper.findComponent(SettingsCenter);
         expect(settings.props('modelValue')).toBe(true);
         expect(settings.props('tab')).toBe('appearance');
+    });
+
+    it('FAB 菜单点击"导入分享链接"打开导入弹窗', async () => {
+        const wrapper = mountApp();
+        await flushPromises();
+
+        const fab = wrapper.findComponent(FabMenu);
+        await fab.vm.$emit('select', 'import-share');
+        await flushPromises();
+
+        const modal = wrapper.findComponent(ShareImportModal);
+        expect(modal.props('modelValue')).toBe(true);
+        // 从菜单进入时没有预填内容，由用户自己粘贴
+        expect(modal.props('initialText')).toBe('');
+    });
+
+    it('页面粘贴分享串时打开导入弹窗并预填', async () => {
+        const wrapper = mountApp();
+        await flushPromises();
+
+        const link = encodeShareLink({ name: 'Bilibili', url: 'https://www.bilibili.com' });
+        const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+        Object.defineProperty(event, 'clipboardData', {
+            value: { getData: () => link, types: ['text/plain'] },
+        });
+        document.body.dispatchEvent(event);
+        await flushPromises();
+
+        const modal = wrapper.findComponent(ShareImportModal);
+        expect(modal.props('modelValue')).toBe(true);
+        expect(modal.props('initialText')).toBe(link);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('非分享内容的粘贴不拦截', async () => {
+        const wrapper = mountApp();
+        await flushPromises();
+
+        const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+        Object.defineProperty(event, 'clipboardData', {
+            value: { getData: () => 'https://github.com', types: ['text/plain'] },
+        });
+        document.body.dispatchEvent(event);
+        await flushPromises();
+
+        expect(wrapper.findComponent(ShareImportModal).props('modelValue')).toBe(false);
+        expect(event.defaultPrevented).toBe(false);
     });
 
     it('关闭「显示全部应用」后侧栏过滤该分类并切换当前分类', async () => {

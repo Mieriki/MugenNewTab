@@ -63,3 +63,19 @@ export function isSameUrl(left: string, right: string): boolean {
     if (!leftKey) return false;
     return leftKey === getUrlKey(right);
 }
+
+/**
+ * 生成站点 favicon 服务地址
+ *
+ * @param input  站点地址
+ * @param larger 是否请求高清图（favicon.im 的 larger 参数）
+ * @returns 无法解析时为 null
+ */
+export function buildFaviconUrl(input: string, larger = false): string | null {
+    try {
+        const parsed = new URL(normalizeUrl(input));
+        return `https://favicon.im/${parsed.hostname}?l=${Date.now()}${larger ? '&larger=true' : ''}`;
+    } catch {
+        return null;
+    }
+}

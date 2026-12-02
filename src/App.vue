@@ -26,6 +26,7 @@ import { useCardStyleStore } from '@/stores/cardStyle.store';
 import { storageManager } from '@/services/storage.service';
 import { isJsonFile, readTextFile } from '@/utils/file.util';
 import { openUrl } from '@/utils/navigation.util';
+import { extractShareLink } from '@/utils/share.util';
 import { STORAGE_KEYS } from '@/types/storage';
 
 import WallpaperLayer from '@/components/layout/WallpaperLayer.vue';
@@ -36,6 +37,7 @@ import MinimalHome from '@/components/layout/MinimalHome.vue';
 import FabMenu from '@/components/layout/FabMenu.vue';
 import SearchModal from '@/components/search/SearchModal.vue';
 import AppEditModal from '@/components/appForm/AppEditModal.vue';
+import ShareImportModal from '@/components/appForm/ShareImportModal.vue';
 import CategoryEditModal from '@/components/category/CategoryEditModal.vue';
 import SettingsCenter from '@/components/personalization/SettingsCenter.vue';
 import type { SettingsTabId } from '@/components/personalization/SettingsCenter.vue';
@@ -93,6 +95,9 @@ const cardStyleStore = useCardStyleStore();
 const appEditOpen = ref(false);
 const categoryEditOpen = ref(false);
 const fabOpen = ref(false);
+/** 导入分享链接弹窗（FAB / 极简控制区 / 页面粘贴都能打开） */
+const shareImportOpen = ref(false);
+const shareImportText = ref('');
 
 const editingApp = ref<AppItem | null>(null);
 const editingCategory = ref<Category | undefined>(undefined);
@@ -224,6 +229,8 @@ onMounted(() => {
 
     // 全局快捷键 Ctrl+K / Cmd+K 打开搜索
     document.addEventListener('keydown', handleGlobalKeydown);
+    // 页面级粘贴分享串：在非输入区域 Ctrl+V 直接打开导入弹窗
+    document.addEventListener('paste', handleDocumentPaste);
 
     // 检查是否有新版本（内部按 6 小时节流，失败静默）
     void checkForUpdate();
@@ -232,6 +239,7 @@ onMounted(() => {
 onUnmounted(() => {
     storageUnsubscribe?.();
     document.removeEventListener('keydown', handleGlobalKeydown);
+    document.removeEventListener('paste', handleDocumentPaste);
 });
 
 // ==================== 事件处理 ====================
@@ -253,6 +261,57 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
         void layoutStore.setMinimalMode(!layoutStore.minimalMode);
         return;
     }
+}
+
+// ==================== 分享链接导入 ====================
+
+/** 打开导入分享链接弹窗 */
+function openShareImport(text = ''): void {
+    shareImportText.value = text;
+    shareImportOpen.value = true;
+}
+
+/**
+ * 页面级粘贴：直接 Ctrl+V 分享串即可导入
+ *
+ * 输入框 / 文本域 / 可编辑区域里的粘贴交给控件自己处理；
+ * 已有浮层打开时也不拦，避免和表单粘贴抢事件。
+ */
+function handleDocumentPaste(event: ClipboardEvent): void {
+    if (shareImportOpen.value) return;
+
+    const target = event.target as HTMLElement | null;
+    if (
+        target &&
+        (target.closest('input, textarea, [contenteditable="true"]') ||
+            target.isContentEditable)
+    ) {
+        return;
+    }
+    if (settingsOpen.value || searchOpen.value || appEditOpen.value || categoryEditOpen.value) {
+        return;
+    }
+
+    const text = event.clipboardData?.getData('text') ?? '';
+    if (!text) return;
+
+    let parsed: ReturnType<typeof extractShareLink>;
+    try {
+        parsed = extractShareLink(text);
+    } catch {
+        // 内容像分享串但不合法：不抢事件，留给用户自己粘贴查看
+        return;
+    }
+    if (!parsed) return;
+
+    event.preventDefault();
+    openShareImport(text);
+}
+
+/** 导入成功：切到目标分类，保证用户能看到刚加进来的站点 */
+function handleShareImported(app: AppItem): void {
+    showHiddenApps.value = false;
+    activeCategoryId.value = app.category;
 }
 
 function toggleSidebar(): void {
@@ -387,6 +446,7 @@ const {
     closeMenu: closeCardMenu,
     handleMenuOpen: handleCardMenuOpen,
     handleMenuCopyLink: handleCardMenuCopyLink,
+    handleMenuCopyShareLink: handleCardMenuCopyShareLink,
     handleMenuEdit: handleCardMenuEdit,
     handleMenuDelete: handleCardMenuDelete,
     handleMenuToggleHidden: handleCardMenuToggleHidden,
@@ -440,6 +500,9 @@ function handleFabSelect(action: string): void {
         case 'cloud-sync':
             // 云同步已并入设置中心「数据与同步」，入口保留并直接定位过去
             openSettings('data');
+            break;
+        case 'import-share':
+            openShareImport();
             break;
         case 'export':
             void handleExport();
@@ -532,6 +595,7 @@ const fabItems = [
     { divider: true },
     { section: '数据' },
     { action: 'cloud-sync', label: '云同步', icon: 'cloud' },
+    { action: 'import-share', label: '导入分享链接', icon: 'share' },
     { action: 'export', label: '导出数据', icon: 'download' },
     { action: 'import', label: '导入数据', icon: 'upload' },
 ];
@@ -553,6 +617,7 @@ const fabItems = [
             @toggle-hidden-reveal="toggleHiddenApps"
             @open-full-search="openSearch"
             @open-cloud-sync="openSettings('data')"
+            @open-share-import="openShareImport()"
             @exit-minimal="handleExitMinimal"
         />
 
@@ -662,6 +727,12 @@ const fabItems = [
             :initial-category-id="appEditInitialCategoryId"
         />
 
+        <ShareImportModal
+            v-model="shareImportOpen"
+            :initial-text="shareImportText"
+            @imported="handleShareImported"
+        />
+
         <CategoryEditModal
             v-model="categoryEditOpen"
             :category="editingCategory"
@@ -700,6 +771,7 @@ const fabItems = [
             @close="closeCardMenu"
             @open="handleCardMenuOpen"
             @copy-link="handleCardMenuCopyLink"
+            @copy-share-link="handleCardMenuCopyShareLink"
             @edit="handleCardMenuEdit"
             @delete="handleCardMenuDelete"
             @toggle-hidden="handleCardMenuToggleHidden"

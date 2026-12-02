@@ -2,7 +2,7 @@
 /**
  * SiteActionMenu - 站点操作菜单
  *
- * 卡片模式与极简模式共用的右键菜单：打开、复制链接、编辑、移动到分类、隐藏、删除。
+ * 卡片模式与极简模式共用的右键菜单：打开、复制链接、复制分享链接、编辑、移动到分类、隐藏、删除。
  *
  * 设计要点：
  * - 只负责呈现与键盘导航，所有动作通过事件交给调用方执行，便于单测
@@ -39,6 +39,8 @@ const emit = defineEmits<{
     (e: 'delete'): void;
     /** 复制站点链接 */
     (e: 'copy-link'): void;
+    /** 复制站点分享链接（供其他设备导入） */
+    (e: 'copy-share-link'): void;
     /** 隐藏 / 取消隐藏站点 */
     (e: 'toggle-hidden'): void;
     /** 移动到指定分类 */
@@ -233,6 +235,11 @@ onBeforeUnmount(() => {
             <button type="button" class="site-menu__item" role="menuitem" @click="emit('copy-link')">
                 <IconSvg name="copy" :size="14" monochrome alt="" />
                 <span class="site-menu__label">复制链接</span>
+            </button>
+
+            <button type="button" class="site-menu__item" role="menuitem" @click="emit('copy-share-link')">
+                <IconSvg name="share" :size="14" monochrome alt="" />
+                <span class="site-menu__label">复制分享链接</span>
             </button>
 
             <div class="site-menu__divider" role="separator" />

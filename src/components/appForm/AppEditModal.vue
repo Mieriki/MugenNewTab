@@ -23,7 +23,7 @@ import { useDataManager } from '@/composables/useDataManager';
 import { useToast } from '@/composables/useToast';
 import { storageManager } from '@/services/storage.service';
 import { STORAGE_KEYS } from '@/types/storage';
-import { normalizeUrl } from '@/utils/url.util';
+import { normalizeUrl, buildFaviconUrl } from '@/utils/url.util';
 import type { AppItem, AppInput } from '@/types/app';
 
 /** 新建分类选项的特殊值 */
@@ -112,17 +112,6 @@ const duplicateCategoryName = computed(() => {
     if (!duplicate) return '';
     return getCategoryById(duplicate.category)?.name ?? '未分类';
 });
-
-/** 根据 URL 生成 favicon 服务地址，larger 为 true 时请求高清图 */
-function buildFaviconUrl(url: string, larger = false): string | null {
-    try {
-        const normalized = normalizeUrl(url);
-        const urlObj = new URL(normalized);
-        return `https://favicon.im/${urlObj.hostname}?l=${Date.now()}${larger ? '&larger=true' : ''}`;
-    } catch {
-        return null;
-    }
-}
 
 /** 重置表单状态 */
 function resetForm(): void {

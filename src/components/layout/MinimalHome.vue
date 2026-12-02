@@ -10,10 +10,10 @@
  * - Enter 搜索 / 选中高亮建议，↑↓ 切换建议，Esc 清空
  * - 「更多」按钮（`minimal-tile__more`）与卡片模式保持一致，触屏也能打开菜单
  * - 磁贴右键 / ContextMenu 键 / 更多按钮 → 站点操作菜单
- *   （打开、复制链接、编辑、移动到分类、隐藏、删除）
+ *   （打开、复制链接、复制分享链接、编辑、移动到分类、隐藏、删除）
  * - 磁贴可直接拖拽排序，仅在当前分类范围内生效
  * - 分类切换用一行极轻的胶囊标签承载，超过 16 个站点时可展开全部
- * - 右下角悬停控制区提供：添加站点 / 完整搜索 / 云同步 / 个性化 / 显示隐藏站点 / 退出极简
+ * - 右下角悬停控制区提供：添加站点 / 完整搜索 / 云同步 / 导入分享链接 / 个性化 / 显示隐藏站点 / 退出极简
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { AppItem } from '@/types/app';
@@ -56,6 +56,8 @@ const emit = defineEmits<{
     (e: 'open-full-search'): void;
     /** 打开云同步面板 */
     (e: 'open-cloud-sync'): void;
+    /** 打开导入分享链接弹窗 */
+    (e: 'open-share-import'): void;
     /** 退出极简约模式 */
     (e: 'exit-minimal'): void;
 }>();
@@ -229,6 +231,7 @@ const {
     closeMenu,
     handleMenuOpen,
     handleMenuCopyLink,
+    handleMenuCopyShareLink,
     handleMenuEdit,
     handleMenuDelete,
     handleMenuToggleHidden,
@@ -492,6 +495,9 @@ defineExpose({ focusInput });
                 <button type="button" class="minimal-controls__btn" title="云同步" @click="emit('open-cloud-sync')">
                     <IconSvg name="cloud" :size="18" monochrome alt="" />
                 </button>
+                <button type="button" class="minimal-controls__btn" title="导入分享链接" @click="emit('open-share-import')">
+                    <IconSvg name="share" :size="18" monochrome alt="" />
+                </button>
                 <button
                     type="button"
                     class="minimal-controls__btn"
@@ -530,6 +536,7 @@ defineExpose({ focusInput });
             @close="closeMenu"
             @open="handleMenuOpen"
             @copy-link="handleMenuCopyLink"
+            @copy-share-link="handleMenuCopyShareLink"
             @edit="handleMenuEdit"
             @delete="handleMenuDelete"
             @toggle-hidden="handleMenuToggleHidden"
